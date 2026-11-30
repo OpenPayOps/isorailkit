@@ -15,7 +15,9 @@ EXPECTED_ALL = [
     "MT103ParseError",
     "MessagePart",
     "SchemaInfo",
+    "SchemaLoadError",
     "SchemaNotFoundError",
+    "SchemaRegistry",
     "Severity",
     "TranslationResult",
     "ValidationIssue",
@@ -63,9 +65,17 @@ def test_version_matches_metadata() -> None:
 
 def test_key_signatures() -> None:
     sig = inspect.signature(isorailkit.validate)
-    assert list(sig.parameters) == ["xml", "message_type", "semantic", "source"]
+    assert list(sig.parameters) == ["xml", "message_type", "semantic", "source", "schemas"]
+    sig = inspect.signature(isorailkit.validate_file)
+    assert list(sig.parameters) == ["path", "message_type", "semantic", "schemas"]
     sig = inspect.signature(isorailkit.translate_mt103)
-    assert list(sig.parameters) == ["mt103", "msg_id", "created_at"]
+    assert list(sig.parameters) == ["mt103", "msg_id", "created_at", "schemas"]
+    sig = inspect.signature(isorailkit.SchemaRegistry)
+    assert list(sig.parameters) == ["paths", "include_bundled"]
+    for fn in (isorailkit.validate, isorailkit.validate_file, isorailkit.translate_mt103):
+        param = inspect.signature(fn).parameters["schemas"]
+        assert param.kind is inspect.Parameter.KEYWORD_ONLY
+        assert param.default is None
     assert list(isorailkit.ValidationIssue.model_fields) == [
         "code",
         "severity",

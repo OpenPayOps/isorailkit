@@ -62,4 +62,19 @@ expect_exit 0 "$BIN/isorailkit" schemas --json
 count="$("$PY" -c 'import json; print(len(json.load(open("out.json"))))')"
 [ "$count" -eq "$expected" ] || fail "installed package lists $count schemas, expected $expected"
 
+# User-supplied schemas: an unbundled version (generated from the installed base XSD) is
+# rejected by default and validates once its XSD is passed with --schema-path / the env var.
+mkdir -p "$TMP/ext"
+"$PY" -c 'from importlib.resources import files; print(files("isorailkit.schemas").joinpath("iso20022_base", "pacs.008.001.08.xsd").read_text(), end="")' \
+  | sed 's/pacs\.008\.001\.08/pacs.008.001.10/g' > "$TMP/ext/pacs.008.001.10.xsd"
+sed 's/pacs\.008\.001\.08/pacs.008.001.10/g' valid.xml > "$TMP/v10.xml"
+expect_exit 2 "$BIN/isorailkit" validate v10.xml --json
+expect_exit 0 "$BIN/isorailkit" validate v10.xml --schema-path ext --json
+expect_exit 2 "$BIN/isorailkit" validate v10.xml --schema-path missing-dir --json
+expect_exit 0 env ISORAILKIT_SCHEMA_PATH="$TMP/ext" "$BIN/isorailkit" validate v10.xml --json
+expect_exit 0 "$BIN/isorailkit" schemas --schema-path ext --json
+ext_count="$("$PY" -c 'import json; print(sum(s["origin"] == "external" for s in json.load(open("out.json"))))')"
+[ "$ext_count" -eq 1 ] || fail "expected 1 external schema, got $ext_count"
+echo "External --schema-path schemas work from the installed wheel"
+
 echo "OK: wheel installs cleanly and validates outside the source tree ($count schemas)"

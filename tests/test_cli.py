@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 
 from isorailkit import TranslationResult, ValidationResult
 from isorailkit.cli import app
+from isorailkit.schemas.registry import SCHEMA_PATH_ENV
 from tests.conftest import MT103, VALID
 
 runner = CliRunner()
@@ -209,3 +210,119 @@ def test_translate_invalid_output_exit_code(tmp_path: Path) -> None:
 def test_no_args_shows_help() -> None:
     result = runner.invoke(app, [])
     assert "validate" in result.output
+
+
+# --------------------------------------------------------------------------------------
+# User-supplied schemas: --schema-path, ISORAILKIT_SCHEMA_PATH, --no-bundled
+# --------------------------------------------------------------------------------------
+
+
+def _json(args: list[str], env: dict[str, str] | None = None) -> tuple[int, dict[str, object]]:
+    result = runner.invoke(app, args, env=env)
+    assert ANSI not in result.stdout
+    assert result.stderr == ""
+    return result.exit_code, json.loads(result.stdout)
+
+
+def test_validate_with_schema_path(v10_dir: Path, v10_message: Path, tmp_path: Path) -> None:
+    code, payload = _json(["validate", str(v10_message), "--json"])
+    assert code == 2
+    code, payload = _json(["validate", str(v10_message), "--schema-path", str(v10_dir), "--json"])
+    assert code == 0
+    assert ValidationResult.model_validate(payload).parts[0].schema_source == str(
+        (v10_dir / "pacs.008.001.10.xsd").resolve()
+    )
+    bad = tmp_path / "bad_v10.xml"
+    bad.write_text(v10_message.read_text().replace("<ChrgBr>SHAR</ChrgBr>", "<ChrgBr>XX</ChrgBr>"))
+    code, payload = _json(["validate", str(bad), "-S", str(v10_dir), "--json"])
+    assert code == 1
+    assert payload["status"] == "invalid"
+
+
+def test_validate_with_schema_path_env(v10_dir: Path, v10_message: Path) -> None:
+    code, _ = _json(["validate", str(v10_message), "--json"], env={SCHEMA_PATH_ENV: str(v10_dir)})
+    assert code == 0
+
+
+def test_schema_path_overrides_bundled(tight_dir: Path) -> None:
+    code, payload = _json(["validate", str(GOOD), "-S", str(tight_dir), "--json"])
+    assert code == 1
+    issues = payload["issues"]
+    assert isinstance(issues, list) and issues[0]["code"] == "XSD_ENUMERATION"
+
+
+def test_bad_schema_path_is_exit_2(tmp_path: Path) -> None:
+    code, payload = _json(["validate", str(GOOD), "-S", str(tmp_path / "nope"), "--json"])
+    assert code == 2
+    parsed = ValidationResult.model_validate(payload)
+    assert parsed.status == "error"
+    assert parsed.issues[0].code == "SCHEMA_UNREADABLE"
+    assert parsed.issues[0].remediation_hint
+    human = runner.invoke(app, ["validate", str(GOOD), "-S", str(tmp_path / "nope")])
+    assert human.exit_code == 2
+    assert "SCHEMA_UNREADABLE" in human.stdout
+
+
+def test_invalid_schema_file_is_exit_2(tmp_path: Path) -> None:
+    evil = tmp_path / "evil.xsd"
+    evil.write_text(
+        '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>\n<x/>'
+    )
+    code, payload = _json(["validate", str(GOOD), "-S", str(evil), "--json"])
+    assert code == 2
+    issues = payload["issues"]
+    assert isinstance(issues, list) and issues[0]["code"] == "SCHEMA_INVALID"
+
+
+def test_no_bundled(v10_dir: Path, v10_message: Path) -> None:
+    code, payload = _json(["validate", str(GOOD), "--no-bundled", "-S", str(v10_dir), "--json"])
+    assert code == 2
+    issues = payload["issues"]
+    assert isinstance(issues, list) and issues[0]["code"] == "MESSAGE_UNSUPPORTED"
+    code, _ = _json(["validate", str(v10_message), "--no-bundled", "-S", str(v10_dir), "--json"])
+    assert code == 0
+
+
+def test_force_external_schema(v10_dir: Path, v10_message: Path) -> None:
+    args = ["validate", str(v10_message), "--schema", "pacs.008.001.10", "-S", str(v10_dir)]
+    code, _ = _json([*args, "--json"])
+    assert code == 0
+
+
+def test_human_output_names_external_schema(v10_dir: Path, v10_message: Path) -> None:
+    result = runner.invoke(
+        app, ["validate", str(v10_message), "-S", str(v10_dir)], env={"COLUMNS": "300"}
+    )
+    assert result.exit_code == 0
+    assert "pacs.008.001.10 via" in result.stdout
+
+
+def test_schemas_command_with_schema_path(v10_dir: Path, tmp_path: Path) -> None:
+    result = runner.invoke(app, ["schemas", "-S", str(v10_dir), "--json"])
+    assert result.exit_code == 0
+    rows = {s["message_id"]: s for s in json.loads(result.stdout)}
+    assert rows["pacs.008.001.10"]["origin"] == "external"
+    assert rows["pacs.008.001.10"]["path"].endswith("pacs.008.001.10.xsd")
+    assert rows["pacs.008.001.08"]["origin"] == "bundled"
+    assert rows["pacs.008.001.08"]["path"] is None
+    only = runner.invoke(app, ["schemas", "--no-bundled", "-S", str(v10_dir), "--json"])
+    assert [s["message_id"] for s in json.loads(only.stdout)] == ["pacs.008.001.10"]
+    human = runner.invoke(app, ["schemas", "-S", str(v10_dir)], env={"COLUMNS": "300"})
+    assert "pacs.008.001.10.xsd" in human.stdout and "bundled" in human.stdout
+    code, payload = _json(["schemas", "-S", str(tmp_path / "nope"), "--json"])
+    assert code == 2
+    issues = payload["issues"]
+    assert isinstance(issues, list) and issues[0]["code"] == "SCHEMA_UNREADABLE"
+    assert runner.invoke(app, ["schemas", "-S", str(tmp_path / "nope")]).exit_code == 2
+
+
+def test_translate_with_schema_path(tight_dir: Path, tmp_path: Path) -> None:
+    mt = str(MT103 / "full.txt")
+    code, payload = _json(["translate", "mt103", mt, "-S", str(tight_dir), "--json"])
+    assert code == 1
+    assert payload["status"] == "invalid"
+    code, payload = _json(["translate", "mt103", mt, "-S", str(tmp_path / "nope"), "--json"])
+    assert code == 2
+    parsed = TranslationResult.model_validate(payload)
+    assert parsed.xml is None
+    assert parsed.issues[0].code == "SCHEMA_UNREADABLE"

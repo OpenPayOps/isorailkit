@@ -38,6 +38,8 @@ class IssueCode(StrEnum):
     FILE_UNREADABLE = "FILE_UNREADABLE"
     MESSAGE_NOT_ISO20022 = "MESSAGE_NOT_ISO20022"
     MESSAGE_UNSUPPORTED = "MESSAGE_UNSUPPORTED"
+    SCHEMA_UNREADABLE = "SCHEMA_UNREADABLE"
+    SCHEMA_INVALID = "SCHEMA_INVALID"
     # XSD
     XSD_MISSING_ELEMENT = "XSD_MISSING_ELEMENT"
     XSD_UNEXPECTED_ELEMENT = "XSD_UNEXPECTED_ELEMENT"
@@ -77,6 +79,8 @@ INPUT_ERROR_CODES: frozenset[IssueCode] = frozenset(
         IssueCode.FILE_UNREADABLE,
         IssueCode.MESSAGE_NOT_ISO20022,
         IssueCode.MESSAGE_UNSUPPORTED,
+        IssueCode.SCHEMA_UNREADABLE,
+        IssueCode.SCHEMA_INVALID,
         IssueCode.MT_PARSE,
     }
 )
@@ -124,7 +128,9 @@ class MessagePart(_Frozen):
         root_element: ``Document`` or ``AppHdr``.
         xpath: Location of the part within the input.
         line: Source line of the part's root element.
-        supported: Whether a base XSD for this identifier is bundled.
+        supported: Whether a schema (bundled or external) is available for this identifier.
+        schema_source: ``"bundled"``, or the absolute path of the external XSD used for
+            this part. ``None`` when no schema is available.
     """
 
     message_id: str
@@ -133,22 +139,33 @@ class MessagePart(_Frozen):
     xpath: str
     line: int | None = None
     supported: bool
+    schema_source: str | None = None
 
 
 class SchemaInfo(_Frozen):
-    """A bundled base XSD.
+    """An available XSD: a bundled base schema or one supplied by the user.
 
     Attributes:
         message_id: e.g. ``pacs.008.001.08``.
         namespace: ``urn:iso:std:iso:20022:tech:xsd:<message_id>``.
         root_element: Global root element declared by the schema.
-        filename: File name inside ``isorailkit/schemas/iso20022_base/``.
+        filename: File name of the XSD (inside ``isorailkit/schemas/iso20022_base/`` for
+            bundled schemas).
+        origin: ``"bundled"`` or ``"external"`` (loaded from a user-supplied path).
+        path: Absolute path of an external XSD; ``None`` for bundled schemas.
     """
 
     message_id: str
     namespace: str
     root_element: str
     filename: str
+    origin: Literal["bundled", "external"] = "bundled"
+    path: str | None = None
+
+    @property
+    def source(self) -> str:
+        """``"bundled"``, or the absolute path of an external XSD."""
+        return self.path if self.origin == "external" and self.path else "bundled"
 
 
 class ValidationResult(_Frozen):

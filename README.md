@@ -5,7 +5,7 @@ An independent developer toolkit derived from the ISO 20022 financial messaging 
 `isorailkit` is stateless and works offline. It provides:
 
 - **Safe XML parsing.** DTDs, external entities and entity expansion are rejected.
-- **Validation against the base ISO 20022 XSDs.** The schemas are bundled from `iso20022.org` (`src/isorailkit/schemas/iso20022_base/`). Every message part is checked, including parts wrapped in an envelope.
+- **Validation against the base ISO 20022 XSDs, or your own.** A set of base schemas is bundled from `iso20022.org` (`src/isorailkit/schemas/iso20022_base/`). You can add any other XSD at runtime, such as newer message versions or usage-guideline schemas you are licensed to use. Every message part is checked, including parts wrapped in an envelope.
 - **Plain-English errors.** Each problem comes back as a structured `ValidationIssue` with a readable XPath, line number and remediation hint. Raw `lxml` output never reaches you.
 - **Pure-Python identifier checks.** IBAN (ISO 7064 Mod-97 and registry lengths), BIC (ISO 9362), LEI (ISO 17442), UETR (UUIDv4) and ISO 4217 minor-unit precision.
 - **MT103 → `pacs.008.001.08` translation.** Every field that can't be carried over faithfully is reported.
@@ -29,8 +29,9 @@ Requires Python 3.11 or later. Runtime dependencies: `lxml`, `typer`, `rich`, `p
 isorailkit validate payment.xml            # human-readable report
 isorailkit validate payment.xml --json     # ValidationResult as JSON
 isorailkit validate - < payment.xml        # read from stdin
-isorailkit validate msg.xml --schema pacs.008.001.08   # force a bundled schema
-isorailkit schemas                         # list bundled message types
+isorailkit validate msg.xml --schema pacs.008.001.08   # force a schema by message ID
+isorailkit validate msg.xml -S ./my-schemas   # add your own XSDs (file or directory)
+isorailkit schemas                         # list available message types
 isorailkit check iban "DE89 3704 0044 0532 0130 00"
 isorailkit translate mt103 mt103.txt -o pacs008.xml
 ```
@@ -39,7 +40,7 @@ isorailkit translate mt103 mt103.txt -o pacs008.xml
 |---|---|
 | `0` | Valid. Warnings may still be reported. |
 | `1` | Schema or semantic validation failed. |
-| `2` | The input could not be validated: unreadable file, malformed XML, a forbidden DTD, a non-ISO 20022 document, or a message version that is not bundled. |
+| `2` | The input could not be validated: unreadable file, malformed XML, a forbidden DTD, a non-ISO 20022 document, a message version with no available schema, or a supplied schema that cannot be loaded (`SCHEMA_UNREADABLE` / `SCHEMA_INVALID`). |
 
 With `--json`, stdout contains exactly one JSON document and no Rich formatting.
 
@@ -95,6 +96,36 @@ Everything exported from `isorailkit` (see `isorailkit.__all__`) is part of the 
 
 The schemas are discovered at runtime with `importlib.resources`, so dropping a new base XSD into `iso20022_base/` is enough to support it. The test suite then requires a matching valid fixture for it.
 
+Only freely redistributable base schemas are bundled. For anything else, supply the XSD yourself (see below).
+
+## Using your own schemas
+
+In practice you'll need schemas that cannot ship with an open-source package: other message versions, market-infrastructure usage-guideline XSDs you are licensed to use, or your bank's own variants. Load them at runtime from local files. isorailkit never fetches schemas over the network.
+
+```bash
+isorailkit validate payment.xml --schema-path ./schemas/cbpr        # a directory (scanned recursively)
+isorailkit validate payment.xml -S pacs.008.001.10.xsd -S ./more    # files and directories, repeatable
+export ISORAILKIT_SCHEMA_PATH=./schemas/cbpr:./schemas/bank          # ';' on Windows
+isorailkit validate payment.xml --no-bundled -S ./schemas/cbpr       # only your schemas
+isorailkit schemas -S ./schemas/cbpr                                 # shows where each schema comes from
+```
+
+`--schema-path`, `--no-bundled` and the environment variable work with `validate`, `schemas` and `translate mt103`.
+
+```python
+from isorailkit import SchemaRegistry, validate_file
+
+registry = SchemaRegistry(["./schemas/cbpr"])  # or SchemaRegistry.from_env([...])
+result = validate_file("payment.xml", schemas=registry)
+print(result.parts[0].schema_source)  # "bundled" or the XSD's path
+```
+
+- **Precedence.** Your schemas override bundled ones with the same message ID. For example, a usage-guideline `pacs.008.001.08` XSD replaces the base one. Among your paths, the first one that declares an ID wins, and `--schema-path` entries come before `ISORAILKIT_SCHEMA_PATH` entries. Two files in the same directory that declare the same ID are an error.
+- **Discovery.** A schema must have a `urn:iso:std:iso:20022:tech:xsd:<message id>` target namespace and a global element (`Document` or `AppHdr`). While scanning a directory, files without one are treated as include/import fragments and skipped.
+- **Includes and imports.** `xs:include` and `xs:import` can load local files inside the directory you supplied (for a single file, inside its directory). URLs, paths outside that directory (including through symlinks) and files with a `DOCTYPE` are refused.
+- **Errors.** A schema that cannot be loaded never raises a stack trace. You get a `SCHEMA_UNREADABLE` or `SCHEMA_INVALID` issue with exit code `2`.
+- **Library default.** The Python API never reads the environment variable unless you call `SchemaRegistry.from_env()`. Without `schemas=`, validation uses the bundled set only.
+
 ## MT103 translation
 
 The translator is an independent mapping onto the base ISO `pacs.008.001.08` schema. It is not an official SWIFT translation, and it applies no CBPR+ or other usage guidelines.
@@ -105,7 +136,7 @@ The translator is an independent mapping onto the base ISO `pacs.008.001.08` sch
 
 ## Security
 
-All XML, including the bundled XSDs, goes through `isorailkit.parser.xml_loader.create_safe_parser()`. Any `DOCTYPE` is rejected before libxml2 sees the input. The parser carries a resolver that refuses every external load, and entity expansion and network access are disabled.
+All XML, including bundled and user-supplied XSDs, goes through `isorailkit.parser.xml_loader.create_safe_parser()`. Any `DOCTYPE` is rejected before libxml2 sees the input. The parser carries a resolver that refuses every external load, and entity expansion and network access are disabled. User-supplied XSDs are the only exception: they get a sandboxed resolver that allows local includes and imports inside the directory you supplied.
 
 ## Development
 

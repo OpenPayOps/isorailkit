@@ -8,6 +8,8 @@ outright. Three independent layers enforce this:
    libxml2 still fetches external *parameter* entities in the internal subset even with
    ``resolve_entities=False``.
 2. The parser carries a resolver that refuses every external load (files, URLs, catalogs).
+   Only user-supplied XSDs get a sandboxed resolver instead, which lets ``xs:include`` and
+   ``xs:import`` load local files inside one directory and nothing else.
 3. After parsing, any document that still has a DOCTYPE is rejected.
 
 Entity expansion, network access, DTD loading and huge-tree mode are all disabled as well.
@@ -16,14 +18,18 @@ Entity expansion, network access, DTD loading and huge-tree mode are all disable
 from __future__ import annotations
 
 import codecs
+import os
 import re
+from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 
 from lxml import etree
 
 from isorailkit.errors import XmlParseError
 
-__all__ = ["create_safe_parser", "parse_xml"]
+__all__ = ["create_safe_parser", "parse_schema_file", "parse_xml"]
 
 DTD_FORBIDDEN = "XML_DTD_FORBIDDEN"
 MALFORMED = "XML_MALFORMED"
@@ -40,12 +46,61 @@ class _DenyAllResolver(etree.Resolver):
         raise _ExternalLoadBlockedError(f"external resource '{system_url}' blocked")
 
 
-def create_safe_parser() -> etree.XMLParser:
+class _SandboxedFileResolver(etree.Resolver):
+    """Resolve schema includes/imports to local files inside ``root`` only.
+
+    Every other request (URLs, paths outside ``root`` including via symlinks, missing files,
+    files with a DOCTYPE) raises. The resolver never returns ``None``, because that would let
+    libxml2 fall back to its default loader.
+    """
+
+    def __init__(self, root: Path):
+        super().__init__()
+        self._root = root.resolve()
+
+    def resolve(self, system_url: str | None, public_id: str | None, context: Any) -> Any:
+        path = _local_path(system_url)
+        if path is None:
+            raise _ExternalLoadBlockedError(f"external resource '{system_url}' blocked")
+        try:
+            resolved = path.resolve(strict=True)
+        except OSError:
+            raise _ExternalLoadBlockedError(f"'{system_url}' does not exist") from None
+        if not resolved.is_relative_to(self._root) or not resolved.is_file():
+            raise _ExternalLoadBlockedError(f"'{system_url}' is outside '{self._root}'")
+        data = resolved.read_bytes()
+        if _find_prolog_doctype(data) is not None:
+            raise _ExternalLoadBlockedError(f"'{system_url}' contains a DOCTYPE")
+        return self.resolve_string(data, context, base_url=str(resolved))
+
+
+def _local_path(system_url: str | None) -> Path | None:
+    """Map a scheme-less path or ``file:`` URL to a path; return ``None`` for anything else."""
+    if not system_url:
+        return None
+    parsed = urlparse(system_url)
+    if parsed.scheme == "file":
+        if parsed.netloc not in ("", "localhost"):
+            return None
+        return Path(url2pathname(unquote(parsed.path)))
+    # A single letter is a Windows drive ("C:\\..."), not a URL scheme.
+    if parsed.scheme and len(parsed.scheme) > 1:
+        return None
+    return Path(system_url)
+
+
+def create_safe_parser(*, include_root: str | os.PathLike[str] | None = None) -> etree.XMLParser:
     """Return a new lxml parser configured for untrusted input.
 
     The parser does not expand entities, load DTDs, access the network or accept huge
-    trees, and it refuses every external resource through a deny-all resolver. A new parser
-    is returned on each call because lxml parsers are not thread-safe.
+    trees. By default it refuses every external resource through a deny-all resolver. A new
+    parser is returned on each call because lxml parsers are not thread-safe.
+
+    Args:
+        include_root: Only for parsing XSDs the user supplied. When set, ``xs:include`` and
+            ``xs:import`` may load local files inside this directory (symlinks are followed
+            and must also stay inside it). URLs, files elsewhere and files with a DOCTYPE
+            are still refused.
 
     Returns:
         A fresh :class:`lxml.etree.XMLParser`.
@@ -59,7 +114,10 @@ def create_safe_parser() -> etree.XMLParser:
         collect_ids=False,
         remove_blank_text=False,
     )
-    parser.resolvers.add(_DenyAllResolver())
+    if include_root is None:
+        parser.resolvers.add(_DenyAllResolver())
+    else:
+        parser.resolvers.add(_SandboxedFileResolver(Path(include_root)))
     return parser
 
 
@@ -81,6 +139,26 @@ def parse_xml(data: bytes | str) -> etree._ElementTree:
             (``code`` is ``XML_MALFORMED`` or ``XML_DTD_FORBIDDEN``).
     """
     raw = _to_utf8_bytes(data) if isinstance(data, str) else data
+    return _parse(raw, create_safe_parser())
+
+
+def parse_schema_file(
+    path: str | os.PathLike[str], *, include_root: str | os.PathLike[str]
+) -> etree._ElementTree:
+    """Safely parse a user-supplied XSD so its includes/imports resolve inside ``include_root``.
+
+    The document gets ``path`` as its base URL, so relative ``schemaLocation`` values are
+    resolved against it when the schema is compiled.
+
+    Raises:
+        OSError: If the file cannot be read.
+        XmlParseError: If the file is empty, malformed or contains a DOCTYPE/DTD.
+    """
+    p = Path(path)
+    return _parse(p.read_bytes(), create_safe_parser(include_root=include_root), str(p))
+
+
+def _parse(raw: bytes, parser: etree.XMLParser, base_url: str | None = None) -> etree._ElementTree:
     if not raw.strip():
         raise XmlParseError("The document is empty.", code=MALFORMED, line=1)
 
@@ -88,9 +166,8 @@ def parse_xml(data: bytes | str) -> etree._ElementTree:
     if doctype_line is not None:
         raise _dtd_forbidden(doctype_line)
 
-    parser = create_safe_parser()
     try:
-        root = etree.fromstring(raw, parser)
+        root = etree.fromstring(raw, parser, base_url=base_url)
     except etree.XMLSyntaxError as exc:
         if "DOCTYPE" in str(exc):
             raise _dtd_forbidden(exc.lineno) from None

@@ -52,6 +52,9 @@ def test_schema_metadata(info: SchemaInfo) -> None:
     assert info.filename == f"{info.message_id}.xsd"
     expected_root = "AppHdr" if info.message_id.startswith("head.") else "Document"
     assert info.root_element == expected_root
+    assert info.origin == "bundled"
+    assert info.path is None
+    assert info.source == "bundled"
     assert is_bundled(info.message_id)
     assert get_schema_info(info.message_id) == info
 

@@ -4,8 +4,9 @@ messaging standard.
 It provides stateless, offline building blocks:
 
 * hardened XML parsing (:func:`parse_xml`, :func:`create_safe_parser`)
-* validation against the bundled base ISO 20022 XSDs, with plain-English issues
-  (:func:`validate`, :func:`validate_file`)
+* validation against the bundled base ISO 20022 XSDs, or against XSDs you supply at
+  runtime (:class:`SchemaRegistry`), with plain-English issues (:func:`validate`,
+  :func:`validate_file`)
 * pure-Python identifier checks (IBAN, BIC, LEI, UETR, ISO 4217 precision)
 * MT103 to ``pacs.008.001.08`` translation (:func:`translate_mt103`)
 
@@ -17,6 +18,7 @@ Everything listed in ``__all__`` is part of the public, semantically versioned A
 from isorailkit.errors import (
     IsorailkitError,
     MT103ParseError,
+    SchemaLoadError,
     SchemaNotFoundError,
     XmlParseError,
 )
@@ -31,7 +33,7 @@ from isorailkit.models import (
 )
 from isorailkit.parser.detect import detect_message_types
 from isorailkit.parser.xml_loader import create_safe_parser, parse_xml
-from isorailkit.schemas.registry import list_schemas
+from isorailkit.schemas.registry import SchemaRegistry, list_schemas
 from isorailkit.translate.mt103_to_pacs008 import translate_mt103
 from isorailkit.validation.identifiers import (
     is_valid_bic,
@@ -55,7 +57,9 @@ __all__ = [
     "MT103ParseError",
     "MessagePart",
     "SchemaInfo",
+    "SchemaLoadError",
     "SchemaNotFoundError",
+    "SchemaRegistry",
     "Severity",
     "TranslationResult",
     "ValidationIssue",

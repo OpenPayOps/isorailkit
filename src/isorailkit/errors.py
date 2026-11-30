@@ -10,6 +10,7 @@ from __future__ import annotations
 __all__ = [
     "IsorailkitError",
     "MT103ParseError",
+    "SchemaLoadError",
     "SchemaNotFoundError",
     "XmlParseError",
 ]
@@ -35,18 +36,36 @@ class XmlParseError(IsorailkitError):
 
 
 class SchemaNotFoundError(IsorailkitError):
-    """Raised when a message identifier has no bundled base XSD.
+    """Raised when a message identifier has no available XSD (bundled or external).
 
     Attributes:
         message_id: The requested identifier, e.g. ``"pacs.008.001.10"``.
-        available: Bundled identifiers in the same message family.
+        available: Available identifiers in the same message family.
     """
 
     def __init__(self, message_id: str, available: list[str] | None = None):
         self.message_id = message_id
         self.available = available or []
-        hint = f" Bundled versions: {', '.join(self.available)}." if self.available else ""
-        super().__init__(f"No bundled schema for '{message_id}'.{hint}")
+        hint = f" Available versions: {', '.join(self.available)}." if self.available else ""
+        super().__init__(f"No schema available for '{message_id}'.{hint}")
+
+
+class SchemaLoadError(IsorailkitError):
+    """Raised when a user-supplied XSD cannot be read, parsed or compiled.
+
+    Attributes:
+        path: The file or directory that caused the problem.
+        code: Stable issue code: ``SCHEMA_UNREADABLE`` (missing or unreadable path) or
+            ``SCHEMA_INVALID`` (malformed XSD, DOCTYPE, non-ISO 20022 namespace, duplicate
+            message identifier, blocked include/import, or compile error).
+        message: Plain-English description of the problem.
+    """
+
+    def __init__(self, path: str, message: str, *, code: str = "SCHEMA_INVALID"):
+        super().__init__(message)
+        self.path = path
+        self.message = message
+        self.code = code
 
 
 class MT103ParseError(IsorailkitError):

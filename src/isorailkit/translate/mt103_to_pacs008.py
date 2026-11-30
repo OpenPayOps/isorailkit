@@ -20,6 +20,7 @@ from lxml import etree
 
 from isorailkit.errors import MT103ParseError
 from isorailkit.models import IssueCode, Severity, TranslationResult, ValidationIssue
+from isorailkit.schemas.registry import SchemaRegistry
 from isorailkit.translate.mt.fields import (
     AgentField,
     PartyField,
@@ -1070,12 +1071,14 @@ def translate_mt103(
     *,
     msg_id: str | None = None,
     created_at: datetime | None = None,
+    schemas: SchemaRegistry | None = None,
 ) -> TranslationResult:
     """Translate an MT103 into an ISO 20022 ``pacs.008.001.08`` document.
 
-    The output is validated against the bundled base pacs.008.001.08 XSD and run through the
-    semantic checks. Fields that cannot be carried over faithfully are reported as
-    ``MT_FIELD_UNMAPPED``, ``MT_FIELD_TRUNCATED`` or ``MT_FIELD_LOSSY`` issues.
+    The output is validated against the pacs.008.001.08 XSD (the bundled base schema, or
+    the one in ``schemas`` when given) and run through the semantic checks. Fields that
+    cannot be carried over faithfully are reported as ``MT_FIELD_UNMAPPED``,
+    ``MT_FIELD_TRUNCATED`` or ``MT_FIELD_LOSSY`` issues.
 
     This is an independent mapping onto the base ISO schema. It is not an official
     SWIFT translation and does not apply CBPR+ or other market-infrastructure rules.
@@ -1085,6 +1088,8 @@ def translate_mt103(
         msg_id: ``GrpHdr/MsgId``. Defaults to field :20:.
         created_at: ``GrpHdr/CreDtTm``. Defaults to the current UTC time; pass a value for
             deterministic output. A naive datetime is treated as UTC.
+        schemas: Registry to validate the output with, for example one holding your own
+            usage-guideline ``pacs.008.001.08`` XSD. Defaults to the bundled schemas.
 
     Returns:
         A :class:`~isorailkit.models.TranslationResult`.
@@ -1094,5 +1099,10 @@ def translate_mt103(
     """
     doc, issues = map_mt103(parse_mt(mt103), msg_id=msg_id, created_at=created_at)
     xml = serialize_pacs008(doc)
-    validation = validate(xml, message_type=TARGET_MESSAGE, source="translated pacs.008.001.08")
+    validation = validate(
+        xml,
+        message_type=TARGET_MESSAGE,
+        source="translated pacs.008.001.08",
+        schemas=schemas,
+    )
     return TranslationResult(xml=xml.decode("utf-8"), issues=issues, validation=validation)
