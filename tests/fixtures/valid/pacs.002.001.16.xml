@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.002.001.16">
+  <FIToFIPmtStsRpt>
+    <GrpHdr>
+      <MsgId>MSG-20261130-0001</MsgId>
+      <CreDtTm>2026-11-30T10:00:00Z</CreDtTm>
+      <InstgAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstgAgt>
+      <InstdAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstdAgt>
+    </GrpHdr>
+  </FIToFIPmtStsRpt>
+</Document>

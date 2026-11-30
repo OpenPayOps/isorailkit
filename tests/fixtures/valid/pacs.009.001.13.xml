@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.009.001.13">
+  <FICdtTrf>
+    <GrpHdr>
+      <MsgId>MSG-20261130-0001</MsgId>
+      <CreDtTm>2026-11-30T10:00:00Z</CreDtTm>
+      <NbOfTxs>1</NbOfTxs>
+      <IntrBkSttlmDt>2026-11-30</IntrBkSttlmDt>
+      <SttlmInf>
+        <SttlmMtd>INDA</SttlmMtd>
+      </SttlmInf>
+      <InstgAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstgAgt>
+      <InstdAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstdAgt>
+    </GrpHdr>
+    <CdtTrfTxInf>
+      <PmtId>
+        <InstrId>INSTR-0001</InstrId>
+        <EndToEndId>E2E-0001</EndToEndId>
+        <TxId>TX-0001</TxId>
+        <UETR>eb6305c9-1f7f-49de-aed0-16487c27b42d</UETR>
+      </PmtId>
+      <IntrBkSttlmAmt Ccy="EUR">100.00</IntrBkSttlmAmt>
+      <IntrBkSttlmDt>2026-11-30</IntrBkSttlmDt>
+      <InstgAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstgAgt>
+      <InstdAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </InstdAgt>
+      <Dbtr>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </Dbtr>
+      <DbtrAcct>
+        <Nm>Example Name</Nm>
+      </DbtrAcct>
+      <Cdtr>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+          <Nm>Example Name</Nm>
+        </FinInstnId>
+      </Cdtr>
+      <CdtrAcct>
+        <Nm>Example Name</Nm>
+      </CdtrAcct>
+    </CdtTrfTxInf>
+  </FICdtTrf>
+</Document>
