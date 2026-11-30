@@ -278,12 +278,26 @@ def _escape_cases(tmp_path: Path, root: Path) -> dict[str, str]:
         "file_url_outside": outside.resolve().as_uri(),
         "missing": "nope.xsd",
         "doctype": "doctype.inc",
+        # libxml2 cannot build a URI from these on any OS, so it fails before the resolver
+        # runs; the error must still explain the include rules.
+        "windows_drive_path": "C:\\outside\\outside.xsd",
+        "windows_unc_path": "\\\\server\\share\\outside.xsd",
     }
 
 
 @pytest.mark.parametrize(
     "case",
-    ["parent", "absolute", "symlink", "http", "file_url_outside", "missing", "doctype"],
+    [
+        "parent",
+        "absolute",
+        "symlink",
+        "http",
+        "file_url_outside",
+        "missing",
+        "doctype",
+        "windows_drive_path",
+        "windows_unc_path",
+    ],
 )
 def test_include_escapes_are_blocked(tmp_path: Path, root: Path, case: str) -> None:
     location = _escape_cases(tmp_path, root)[case]

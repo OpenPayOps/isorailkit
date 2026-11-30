@@ -407,7 +407,10 @@ def _compile_error(entry: _Entry, exc: etree.XMLSchemaParseError) -> SchemaLoadE
     path = entry.info.path or entry.info.filename
     detail = str(exc).strip()
     message = f"Schema '{path}' for {entry.info.message_id} could not be compiled: {detail}"
-    if entry.include_root is not None and ("include" in detail or "import" in detail):
+    # Case-insensitive: some libxml2 messages name the function, e.g. when a schemaLocation
+    # is a Windows path it cannot turn into a URI ("xmlSchemaParseIncludeOrRedefine, ...").
+    lowered = detail.lower()
+    if entry.include_root is not None and ("include" in lowered or "import" in lowered):
         message += (
             f" Includes and imports must point to local files inside '{entry.include_root}' "
             "and must not contain a DOCTYPE; URLs are never fetched."

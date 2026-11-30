@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from lxml import etree
 
@@ -64,12 +66,33 @@ def test_xxe_line_number_reported() -> None:
     assert info.value.line == 2
 
 
-def test_safe_parser_alone_never_reads_external_entities() -> None:
-    """Even without the DOCTYPE pre-check, the parser itself refuses external loads."""
+def test_safe_parser_alone_never_reads_external_entities(tmp_path: Path) -> None:
+    """Even without the DOCTYPE pre-check, the parser itself never reads external entities.
+
+    Whether libxml2 asks to load an external parameter entity at all depends on its build:
+    the Linux and macOS lxml wheels do (and the deny-all resolver must block it), the Windows
+    wheel does not (so nothing is read). The test therefore asserts the outcome, using a real
+    file so that a leak would be visible on every platform: when the file is read, the
+    entity it declares shows up in the internal DTD.
+    """
     root = etree.fromstring(XXE_FILE, create_safe_parser())
     assert "root:" not in etree.tostring(root, encoding="unicode")
-    with pytest.raises(Exception, match="blocked"):
-        etree.fromstring(XXE_PARAMETER_ENTITY, create_safe_parser())
+
+    secret = tmp_path / "secret.ent"
+    secret.write_text('<!ENTITY injected "TOP-SECRET">', encoding="utf-8")
+    payload = (
+        f'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY % p SYSTEM "{secret.as_uri()}"> %p;]>'
+        "<r>&injected;</r>"
+    ).encode()
+    try:
+        tree = etree.fromstring(payload, create_safe_parser()).getroottree()
+    except Exception as exc:  # the load was attempted and refused
+        assert "blocked" in str(exc)
+        return
+    dtd = tree.docinfo.internalDTD
+    assert dtd is not None
+    assert "injected" not in {entity.name for entity in dtd.iterentities()}
+    assert "TOP-SECRET" not in etree.tostring(tree, encoding="unicode")
 
 
 def test_safe_parser_options() -> None:
