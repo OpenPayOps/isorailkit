@@ -8,6 +8,7 @@ import pytest
 from lxml import etree
 
 from isorailkit import XmlParseError, create_safe_parser, parse_xml, validate
+from isorailkit.parser.xml_loader import _ExternalLoadBlockedError
 
 XXE_FILE = (
     b'<?xml version="1.0"?>\n<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]>\n<r>&x;</r>'
@@ -80,19 +81,18 @@ def test_safe_parser_alone_never_reads_external_entities(tmp_path: Path) -> None
 
     secret = tmp_path / "secret.ent"
     secret.write_text('<!ENTITY injected "TOP-SECRET">', encoding="utf-8")
+    # No reference to &injected; in the body: libxml2 builds differ on whether an undefined
+    # entity is an error, and the test must only observe whether the file was loaded.
     payload = (
-        f'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY % p SYSTEM "{secret.as_uri()}"> %p;]>'
-        "<r>&injected;</r>"
+        f'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY % p SYSTEM "{secret.as_uri()}"> %p;]><r/>'
     ).encode()
     try:
         tree = etree.fromstring(payload, create_safe_parser()).getroottree()
-    except Exception as exc:  # the load was attempted and refused
-        assert "blocked" in str(exc)
+    except _ExternalLoadBlockedError:  # the load was attempted and refused
         return
     dtd = tree.docinfo.internalDTD
     assert dtd is not None
     assert "injected" not in {entity.name for entity in dtd.iterentities()}
-    assert "TOP-SECRET" not in etree.tostring(tree, encoding="unicode")
 
 
 def test_safe_parser_options() -> None:
