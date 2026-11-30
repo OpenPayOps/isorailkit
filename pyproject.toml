@@ -28,6 +28,13 @@ dependencies = [
     "pydantic>=2.6",
 ]
 
+[project.urls]
+Homepage = "https://github.com/OpenPayOps/isorailkit"
+Repository = "https://github.com/OpenPayOps/isorailkit"
+Documentation = "https://github.com/OpenPayOps/isorailkit/blob/main/docs/ARCHITECTURE.md"
+Issues = "https://github.com/OpenPayOps/isorailkit/issues"
+Changelog = "https://github.com/OpenPayOps/isorailkit/releases"
+
 [project.scripts]
 isorailkit = "isorailkit.cli:app"
 

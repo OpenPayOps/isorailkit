@@ -1,5 +1,9 @@
 # isorailkit
 
+[![CI](https://github.com/OpenPayOps/isorailkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OpenPayOps/isorailkit/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/isorailkit.svg)](https://pypi.org/project/isorailkit/)
+[![Python versions](https://img.shields.io/pypi/pyversions/isorailkit.svg)](https://pypi.org/project/isorailkit/)
+
 An independent developer toolkit derived from the ISO 20022 financial messaging standard.
 
 `isorailkit` is stateless and works offline. It provides:
@@ -14,6 +18,8 @@ An independent developer toolkit derived from the ISO 20022 financial messaging 
 It contains no web framework, no database and no market-infrastructure rules (CBPR+, SEPA, CHAPS, FedNow).
 
 > isorailkit is not affiliated with, endorsed by, or certified by ISO or SWIFT.
+
+**Documentation:** [Architecture](https://github.com/OpenPayOps/isorailkit/blob/main/docs/ARCHITECTURE.md) covers the layers, the validation pipeline, the XML security model, the schema registry, the error contract and the release process.
 
 ## Install
 
@@ -147,6 +153,21 @@ uv run mypy src
 uv run pytest
 ./scripts/verify_wheel.sh   # build, then install in an isolated venv and smoke-test
 ```
+
+CI runs all of these on every pull request: lint and type checks, tests on Python 3.11–3.14 on Linux plus macOS and Windows, and the wheel check. See the [architecture document](https://github.com/OpenPayOps/isorailkit/blob/main/docs/ARCHITECTURE.md) for how the pieces fit together.
+
+### Releasing
+
+Releases are published to PyPI by GitHub Actions using Trusted Publishing, so no API tokens are stored.
+
+1. Bump the version in `pyproject.toml` and `src/isorailkit/__init__.py`, then run `uv lock`.
+2. Merge to `main` with CI green.
+3. Publish a GitHub Release tagged `v<version>`, for example `v0.2.0`. The workflow:
+   - runs the full CI gate;
+   - checks that the tag matches the package version;
+   - builds and verifies the wheel;
+   - uploads to TestPyPI;
+   - after a maintainer approves the `pypi` environment, uploads to PyPI.
 
 ## License
 

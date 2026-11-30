@@ -14,10 +14,13 @@ WHEEL="$(ls dist/isorailkit-*.whl)"
 echo "Built $WHEEL"
 
 expected="$(find src/isorailkit/schemas/iso20022_base -name '*.xsd' | wc -l | tr -d ' ')"
-bundled="$(unzip -Z1 "$WHEEL" | grep -c '^isorailkit/schemas/iso20022_base/.*\.xsd$' || true)"
+# List the wheel once. Piping unzip straight into `grep -q` is flaky under pipefail: grep
+# exits on the first match, unzip gets SIGPIPE (141) and the whole pipeline "fails".
+listing="$(unzip -Z1 "$WHEEL")"
+bundled="$(grep -c '^isorailkit/schemas/iso20022_base/.*\.xsd$' <<< "$listing" || true)"
 [ "$expected" -gt 0 ] || fail "no XSDs found in the source tree"
 [ "$bundled" -eq "$expected" ] || fail "wheel bundles $bundled of $expected XSDs"
-unzip -Z1 "$WHEEL" | grep -q '^isorailkit/py.typed$' || fail "py.typed missing from wheel"
+grep -qx 'isorailkit/py.typed' <<< "$listing" || fail "py.typed missing from wheel"
 echo "Wheel bundles all $bundled XSDs and py.typed"
 
 TMP="$(mktemp -d)"
