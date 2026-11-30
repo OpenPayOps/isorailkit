@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.14">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>MSG-20261130-0001</MsgId>
+      <CreDtTm>2026-11-30T10:00:00Z</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>ID-0001</Id>
+      <Acct>
+        <Nm>Example Name</Nm>
+      </Acct>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>SAMP</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">100.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-11-30</Dt>
+        </Dt>
+      </Bal>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

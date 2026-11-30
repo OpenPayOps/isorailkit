@@ -1,0 +1,138 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08">
+  <FIToFICstmrCdtTrf>
+    <GrpHdr>
+      <MsgId>REF-20261130-01</MsgId>
+      <CreDtTm>2026-11-30T10:00:00+00:00</CreDtTm>
+      <NbOfTxs>1</NbOfTxs>
+      <SttlmInf>
+        <SttlmMtd>COVE</SttlmMtd>
+        <InstgRmbrsmntAgt>
+          <FinInstnId>
+            <BICFI>TESTGB2LXXX</BICFI>
+          </FinInstnId>
+        </InstgRmbrsmntAgt>
+        <InstdRmbrsmntAgt>
+          <FinInstnId>
+            <BICFI>TESTDEFFXXX</BICFI>
+          </FinInstnId>
+        </InstdRmbrsmntAgt>
+      </SttlmInf>
+    </GrpHdr>
+    <CdtTrfTxInf>
+      <PmtId>
+        <InstrId>REF-20261130-01</InstrId>
+        <EndToEndId>E2E-REF-0001</EndToEndId>
+        <UETR>eb6305c9-1f7f-49de-aed0-16487c27b42d</UETR>
+      </PmtId>
+      <PmtTpInf>
+        <InstrPrty>HIGH</InstrPrty>
+        <SvcLvl>
+          <Cd>SDVA</Cd>
+        </SvcLvl>
+      </PmtTpInf>
+      <IntrBkSttlmAmt Ccy="EUR">1250.50</IntrBkSttlmAmt>
+      <IntrBkSttlmDt>2026-11-30</IntrBkSttlmDt>
+      <SttlmTmIndctn>
+        <DbtDtTm>2026-11-30T11:00:00+01:00</DbtDtTm>
+      </SttlmTmIndctn>
+      <SttlmTmReq>
+        <CLSTm>09:15:00+01:00</CLSTm>
+      </SttlmTmReq>
+      <InstdAmt Ccy="USD">1360.00</InstdAmt>
+      <XchgRate>0.9195</XchgRate>
+      <ChrgBr>SHAR</ChrgBr>
+      <ChrgsInf>
+        <Amt Ccy="EUR">5.00</Amt>
+        <Agt>
+          <FinInstnId>
+            <BICFI>TESTBEBBXXX</BICFI>
+          </FinInstnId>
+        </Agt>
+      </ChrgsInf>
+      <PrvsInstgAgt1>
+        <FinInstnId>
+          <BICFI>TESTFRPPXXX</BICFI>
+        </FinInstnId>
+      </PrvsInstgAgt1>
+      <InstgAgt>
+        <FinInstnId>
+          <BICFI>TESTBEBBXXX</BICFI>
+        </FinInstnId>
+      </InstgAgt>
+      <InstdAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+        </FinInstnId>
+      </InstdAgt>
+      <IntrmyAgt1>
+        <FinInstnId>
+          <BICFI>TESTNL2AXXX</BICFI>
+        </FinInstnId>
+      </IntrmyAgt1>
+      <Dbtr>
+        <Nm>EXAMPLE CUSTOMER LTD</Nm>
+        <PstlAdr>
+          <TwnNm>BRUSSELS</TwnNm>
+          <Ctry>BE</Ctry>
+          <AdrLine>1 EXAMPLE STREET</AdrLine>
+        </PstlAdr>
+      </Dbtr>
+      <DbtrAcct>
+        <Id>
+          <IBAN>BE71096123456769</IBAN>
+        </Id>
+      </DbtrAcct>
+      <DbtrAgt>
+        <FinInstnId>
+          <BICFI>TESTBEBBXXX</BICFI>
+        </FinInstnId>
+      </DbtrAgt>
+      <CdtrAgt>
+        <FinInstnId>
+          <BICFI>TESTDEFFXXX</BICFI>
+        </FinInstnId>
+      </CdtrAgt>
+      <CdtrAgtAcct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+      </CdtrAgtAcct>
+      <Cdtr>
+        <Nm>EXAMPLE BENEFICIARY GMBH</Nm>
+        <PstlAdr>
+          <AdrLine>EXAMPLE STRASSE 1</AdrLine>
+          <AdrLine>60311 FRANKFURT</AdrLine>
+        </PstlAdr>
+      </Cdtr>
+      <CdtrAcct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+      </CdtrAcct>
+      <InstrForCdtrAgt>
+        <Cd>PHOB</Cd>
+        <InstrInf>+49 69 1234 5678</InstrInf>
+      </InstrForCdtrAgt>
+      <InstrForCdtrAgt>
+        <InstrInf>CREDIT ACCOUNT ON RECEIPT</InstrInf>
+      </InstrForCdtrAgt>
+      <InstrForNxtAgt>
+        <InstrInf>/REC/PLEASE ADVISE BENEFICIARY BY PHONE</InstrInf>
+      </InstrForNxtAgt>
+      <Purp>
+        <Prtry>K90</Prtry>
+      </Purp>
+      <RgltryRptg>
+        <DbtCdtRptgInd>DEBT</DbtCdtRptgInd>
+        <Dtls>
+          <Ctry>BE</Ctry>
+          <Inf>MEILAAN 1, 9000 GENT</Inf>
+        </Dtls>
+      </RgltryRptg>
+      <RmtInf>
+        <Ustrd>/ROC/E2E-REF-0001/INV/2026-11-0042</Ustrd>
+      </RmtInf>
+    </CdtTrfTxInf>
+  </FIToFICstmrCdtTrf>
+</Document>
