@@ -49,7 +49,7 @@ from isorailkit.validation.identifiers import (
 )
 from isorailkit.validation.validator import validate, validate_file
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "IsorailkitError",
