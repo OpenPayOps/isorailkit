@@ -47,7 +47,8 @@ ELEMENT_HINTS: dict[str, str] = {
     "CreDtTm": "Use an ISO 8601 date-time, e.g. 2026-11-30T09:30:00 or 2026-11-30T09:30:00+01:00.",
     "CreDt": "Use an ISO 8601 date-time, e.g. 2026-11-30T09:30:00Z.",
     "IntrBkSttlmDt": "Use an ISO 8601 date (YYYY-MM-DD), e.g. 2026-11-30.",
-    "ReqdExctnDt": "Provide the requested execution date as <Dt>YYYY-MM-DD</Dt> or <DtTm>.",
+    "ReqdExctnDt": "Provide a valid ISO 8601 date in YYYY-MM-DD format (or wrap in <Dt> / <DtTm> "
+    "for pain.001.001.08+).",
     "NbOfTxs": "Use the number of transactions as digits only (1-15 digits), e.g. 1.",
     "CtrlSum": "Use the sum of all individual amounts as a decimal number, e.g. 1250.50.",
     "ChrgBr": "Use one of DEBT (debtor pays all), CRED (creditor pays all), SHAR (shared) or "
@@ -72,6 +73,14 @@ ELEMENT_HINTS: dict[str, str] = {
     "TxSts": "Use an external payment status code, e.g. ACSC, ACCP, PDNG or RJCT.",
     "GrpSts": "Use an external payment group status code, e.g. ACCP, PART or RJCT.",
     "Cd": "Use a code from the code set this element is defined with.",
+}
+
+# Hints for elements that hold child elements but were given bare text, typically a value
+# carried over from an older message version where the element was a simple type.
+_TEXT_IN_ELEMENT_ONLY_HINTS: dict[str, str] = {
+    "ReqdExctnDt": "Wrap the date in a child element, e.g. "
+    "<ReqdExctnDt><Dt>2026-11-30</Dt></ReqdExctnDt>, or use <DtTm> for a date-time. "
+    "A bare date is only valid in older versions such as pain.001.001.03.",
 }
 
 _TYPE_HINTS: dict[str, str] = {
@@ -327,7 +336,9 @@ def _map_one(
         return _Mapped(
             IssueCode.XSD_OTHER,
             f"<{local}> must contain child elements, not text.",
-            f"Remove the text inside <{local}> and add the expected child elements.",
+            _TEXT_IN_ELEMENT_ONLY_HINTS.get(
+                local, f"Remove the text inside <{local}> and add the expected child elements."
+            ),
         )
     if "CVC_ELT_1" in type_name:
         return _Mapped(

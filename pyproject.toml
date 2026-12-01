@@ -1,6 +1,6 @@
 [project]
 name = "isorailkit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Independent developer toolkit derived from the ISO 20022 financial messaging standard: safe parsing, base XSD validation, readable errors, identifier checks and MT103 to pacs.008 translation."
 readme = "README.md"
 license = "Apache-2.0"

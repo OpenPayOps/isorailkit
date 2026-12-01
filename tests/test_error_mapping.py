@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from isorailkit import IssueCode, Severity, ValidationIssue, validate
-from tests.conftest import line_of
+from isorailkit import IssueCode, SchemaRegistry, Severity, ValidationIssue, validate
+from tests.conftest import line_of, read_valid
 
 TX = "/Document/FIToFICstmrCdtTrf/CdtTrfTxInf"
 GH = "/Document/FIToFICstmrCdtTrf/GrpHdr"
@@ -238,3 +240,62 @@ def test_prefixed_namespace_document(pacs008: str) -> None:
     bad = xml.replace("<doc:ChrgBr>SHAR", "<doc:ChrgBr>BAD")
     (issue,) = validate(bad).issues
     assert issue.xpath == f"{TX}/ChrgBr"
+
+
+# --------------------------------------------------------------------------------------
+# ReqdExctnDt: plain ISODate before pain.001.001.08, <Dt>/<DtTm> choice from .08 onwards.
+# --------------------------------------------------------------------------------------
+
+PAIN001_V03_NS = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.03"
+
+# Minimal synthetic stand-in for the legacy shape, generated at test time so no unbundled
+# schema is committed: ReqdExctnDt is a bare xs:date, not a choice wrapper.
+PAIN001_V03_XSD = (
+    '<?xml version="1.0"?>\n'
+    f'<xs:schema xmlns="{PAIN001_V03_NS}" xmlns:xs="http://www.w3.org/2001/XMLSchema" '
+    f'elementFormDefault="qualified" targetNamespace="{PAIN001_V03_NS}">\n'
+    '  <xs:element name="Document" type="Document"/>\n'
+    '  <xs:complexType name="Document"><xs:sequence>\n'
+    '    <xs:element name="ReqdExctnDt" type="ISODate"/>\n'
+    "  </xs:sequence></xs:complexType>\n"
+    '  <xs:simpleType name="ISODate"><xs:restriction base="xs:date"/></xs:simpleType>\n'
+    "</xs:schema>\n"
+)
+
+
+def test_reqd_exctn_dt_hint_for_legacy_plain_date(tmp_path: Path) -> None:
+    (tmp_path / "pain.001.001.03.xsd").write_text(PAIN001_V03_XSD, encoding="utf-8")
+    xml = (
+        f'<Document xmlns="{PAIN001_V03_NS}">\n  <ReqdExctnDt>2026-13-01</ReqdExctnDt>\n</Document>'
+    )
+    result = validate(xml, schemas=SchemaRegistry([tmp_path]))
+    assert result.status == "invalid"
+    issue = result.issues[0]
+    assert issue.xpath == "/Document/ReqdExctnDt"
+    assert issue.line == line_of(xml, "<ReqdExctnDt>")
+    assert "YYYY-MM-DD" in issue.remediation_hint
+    assert "pain.001.001.08+" in issue.remediation_hint
+    assert "Element '" not in issue.message
+
+
+def test_reqd_exctn_dt_bare_date_in_choice_wrapper() -> None:
+    valid = read_valid("pain.001.001.09")
+    wrapped = "<ReqdExctnDt>\n        <Dt>2026-11-30</Dt>\n      </ReqdExctnDt>"
+    assert wrapped in valid
+    xml = valid.replace(wrapped, "<ReqdExctnDt>2026-11-30</ReqdExctnDt>", 1)
+    result = validate(xml)
+    assert result.status == "invalid"
+    issue = result.issues[0]
+    assert issue.code is IssueCode.XSD_OTHER
+    assert issue.xpath.endswith("/ReqdExctnDt")
+    assert issue.line == line_of(xml, "<ReqdExctnDt>")
+    assert "<Dt>2026-11-30</Dt>" in issue.remediation_hint
+    assert "<DtTm>" in issue.remediation_hint
+
+
+def test_text_in_element_only_keeps_generic_hint_elsewhere(pacs008: str) -> None:
+    xml = pacs008.replace("<PmtId>", "<PmtId>stray text", 1)
+    issue = validate(xml).issues[0]
+    assert issue.remediation_hint == (
+        "Remove the text inside <PmtId> and add the expected child elements."
+    )
